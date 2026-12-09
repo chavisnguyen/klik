@@ -13,20 +13,20 @@ class Klik < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/chavisnguyen/klik/releases/download/v3.2.0/klik-darwin-arm64.tar.gz"
-      sha256 "26f38733d9322e3da65af6298d358b360946391e0315a499df743fd675f1cb26"
+      url "https://github.com/chavisnguyen/klik/releases/download/v3.2.1/klik-darwin-arm64.tar.gz"
+      sha256 "38cb225e21ed913feaa0910a67aba22db169fc9aeff8a6d71fd7d4e38d4a8c6d"
     end
     on_intel do
-      url "https://github.com/chavisnguyen/klik/releases/download/v3.2.0/klik-darwin-amd64.tar.gz"
-      sha256 "96accc10393269879b0e30f992094b8a5c7dc306e1bfd0636e528cd33ef6492f"
+      url "https://github.com/chavisnguyen/klik/releases/download/v3.2.1/klik-darwin-amd64.tar.gz"
+      sha256 "92a3d4915266034abfab5e1a5fc2e573eed12b07d1c8e13a892f4318b811f76e"
     end
   end
 
   on_linux do
     # Prebuilt Linux binaries are x86_64 only.
     depends_on arch: :x86_64
-    url "https://github.com/chavisnguyen/klik/releases/download/v3.2.0/klik-linux-amd64.tar.gz"
-    sha256 "e4aa5303bee046b000083fe31177432e013675b438a78a3a0c51d1c62315103e"
+    url "https://github.com/chavisnguyen/klik/releases/download/v3.2.1/klik-linux-amd64.tar.gz"
+    sha256 "e80b19e70c994ee3dbbc516fe0451fd0490e417d93a079ddb59f521328ecca36"
   end
 
   def install
