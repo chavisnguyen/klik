@@ -16,7 +16,7 @@ You only need [Homebrew](https://brew.sh) and Google Chrome.
 brew tap chavisnguyen/klik https://github.com/chavisnguyen/klik
 brew install klik
 klik service start         # or: brew services start klik
-klik setup                 # prepares auth token + ~/.klik/extension
+klik setup                 # prepares auth token + ~/Documents/klik-extension
 ```
 
 Register `http://localhost:3025/mcp` in your AI coding tools via [`mcps`](https://github.com/chavisnguyen/mcps) (`mcps add klik --url http://localhost:3025/mcp`). Safe to re-run `klik setup` anytime.
@@ -24,8 +24,8 @@ Register `http://localhost:3025/mcp` in your AI coding tools via [`mcps`](https:
 ### 2. Load the extension in Chrome (one-time)
 
 1. Open `chrome://extensions` and turn on **Developer mode** (top-right).
-2. Click **Load unpacked** and choose `~/.klik/extension`
-   (the path is already in your clipboard: press `Cmd+Shift+G`, `Cmd+V`, `Enter`).
+2. Drag & drop `klik-extension` from the opened Finder window into `chrome://extensions`, or click **Load unpacked** and choose `~/Documents/klik-extension`
+   (the path is also in your clipboard: press `Cmd+Shift+G`, `Cmd+V`, `Enter`).
 
 It connects automatically — no token to paste.
 
@@ -63,7 +63,7 @@ Daemon and package management:
 | `brew services restart klik` | Restart it |
 | `brew services stop klik` | Stop it |
 | `brew upgrade klik` | Update, then run `klik setup` and reload the extension at `chrome://extensions` |
-| `brew uninstall klik` | Uninstall (also `rm -rf ~/.klik` to remove token and extension copy) |
+| `brew uninstall klik` | Uninstall (also `rm -rf ~/.klik ~/Documents/klik-extension` to remove token and extension copy) |
 
 ### Window mode
 

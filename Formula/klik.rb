@@ -51,7 +51,7 @@ class Klik < Formula
              klik setup
 
         3. Load the Chrome extension (chrome://extensions -> Developer mode -> Load unpacked):
-             ~/.klik/extension
+             ~/Documents/klik-extension
 
         4. Restart your AI agent. Problems? Run: klik doctor
     EOS

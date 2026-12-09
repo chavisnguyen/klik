@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -36,7 +37,26 @@ func extensionSearchPaths() []string {
 
 func managedExtensionDir() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".klik", "extension")
+	return filepath.Join(home, "Documents", "klik-extension")
+}
+
+// revealExtensionDir opens the OS file manager highlighting dst when running
+// in an interactive desktop session, making drag-and-drop / Load unpacked easy.
+func revealExtensionDir(dst string) bool {
+	switch runtime.GOOS {
+	case "darwin":
+		if openBin, err := exec.LookPath("open"); err == nil {
+			return exec.Command(openBin, "-R", dst).Run() == nil
+		}
+	case "linux":
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return false
+		}
+		if xdg, err := exec.LookPath("xdg-open"); err == nil {
+			return exec.Command(xdg, filepath.Dir(dst)).Start() == nil
+		}
+	}
+	return false
 }
 
 func hasManifest(dir string) bool {
@@ -114,6 +134,9 @@ func runSetup(port string) error {
 			fmt.Println("📋 Extension path copied to clipboard")
 		}
 	}
+	if revealExtensionDir(dst) {
+		fmt.Println("📂 Opened Finder with klik-extension selected")
+	}
 
 	client := &http.Client{Timeout: 1500 * time.Millisecond}
 	if resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%s/mcp", port)); err == nil {
@@ -126,8 +149,8 @@ func runSetup(port string) error {
 ========================================================
 🎉 Next steps:
   1. Open chrome://extensions and turn on 'Developer mode'
-  2. Click 'Load unpacked' and pick:
-       %s
+  2. Drag & drop 'klik-extension' from Finder into chrome://extensions
+     (or click 'Load unpacked' and pick: %s)
   3. Register endpoint http://localhost:%s/mcp via mcps:
        mcps add klik --url http://localhost:%s/mcp
 Problems? Run: klik doctor

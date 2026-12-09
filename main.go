@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	Version       = "3.2.0"
+	Version       = "3.2.1"
 	defaultExtHub = NewExtHub(30 * time.Second)
 	defaultRouter = NewRouter(defaultExtHub)
 )
@@ -698,7 +698,7 @@ Usage:
   klik [flags]
 
 Commands:
-  setup      One-time setup: prepare token & Chrome extension (~/.klik/extension)
+  setup      One-time setup: prepare token & Chrome extension (~/Documents/klik-extension)
   service    Manage background daemon (start | stop | restart | status | uninstall)
   doctor     Check that everything works and suggest fixes
   version    Print version
