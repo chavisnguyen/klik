@@ -128,7 +128,9 @@ Load the extension in each profile. Labels are derived from the signed-in accoun
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `PORT` | `3025` | Daemon + WebSocket port |
-| `HOST` | *(loopback)* | Bind host |
+| `HOST` | *(loopback)* | Set to `tailscale` (or a specific IP) to also listen there, so an agent on another machine can connect |
+
+The daemon reads `~/.klik/.env`. `/mcp` has no auth of its own: only set `HOST` to an address on a private network you trust (such as your own tailnet), never a public one.
 </details>
 
 <details>
@@ -164,7 +166,7 @@ Other targets: `make doctor | status | restart | stop | token | install-stdio | 
 <details>
 <summary>Security & privacy</summary>
 
-* Binds to loopback only (`127.0.0.1`, `[::1]`).
+* Binds to loopback only (`127.0.0.1`, `[::1]`) unless you set `HOST`. The extension endpoint always stays loopback-only.
 * Extension connects with a local token (file mode `0600`) and `Origin` is verified.
 * Passwords, OTPs and card fields are shown as `[REDACTED]` to the agent.
 * Fully local — no telemetry.

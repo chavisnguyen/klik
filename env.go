@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -53,5 +54,6 @@ func loadDotEnv(filenames ...string) {
 }
 
 func init() {
-	loadDotEnv()
+	// ~/.klik/.env also covers `brew services`, which does not run in ~/.klik.
+	loadDotEnv(".env", filepath.Join(klikHomeDir(), ".env"))
 }

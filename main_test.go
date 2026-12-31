@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMain(m *testing.M) {
@@ -194,5 +196,41 @@ func TestCopyDirAndExtensionConfig(t *testing.T) {
 	cfg := extensionConfigJSON("tok", "3025")
 	if !strings.Contains(cfg, `"token": "tok"`) || !strings.Contains(cfg, "ws://127.0.0.1:3025/ext") {
 		t.Fatalf("bad config: %s", cfg)
+	}
+}
+
+func TestIsExtraHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"tailscale": true, "100.77.29.89": true, "fd7a:115c:a1e0::1": true,
+		"": false, "127.0.0.1": false, "::1": false, "0.0.0.0": false, "::": false, "localhost": false,
+	} {
+		if got := isExtraHost(host); got != want {
+			t.Errorf("isExtraHost(%q) = %v; want %v", host, got, want)
+		}
+	}
+}
+
+func TestListenRetryWaitsForAddress(t *testing.T) {
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(50*time.Millisecond, func() { busy.Close() })
+	host, port, _ := net.SplitHostPort(busy.Addr().String())
+	ln := listenRetry(host, port, 10*time.Millisecond)
+	defer ln.Close()
+	if ln.Addr().String() != busy.Addr().String() {
+		t.Errorf("bound %s; want %s", ln.Addr(), busy.Addr())
+	}
+}
+
+func TestTailscaleIPv4(t *testing.T) {
+	cgnat := &net.IPNet{IP: net.ParseIP("100.77.29.89"), Mask: net.CIDRMask(32, 32)}
+	ula := &net.IPNet{IP: net.ParseIP("fd7a:115c:a1e0::1"), Mask: net.CIDRMask(48, 128)}
+	if got := tailscaleIPv4([]net.Addr{cgnat, ula}); got != "100.77.29.89" {
+		t.Errorf("tailscale interface: got %q", got)
+	}
+	if got := tailscaleIPv4([]net.Addr{cgnat}); got != "" {
+		t.Errorf("another VPN's 100.x address must not match, got %q", got)
 	}
 }

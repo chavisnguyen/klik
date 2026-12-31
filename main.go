@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	Version       = "3.2.1"
+	Version       = "3.3.0"
 	defaultExtHub = NewExtHub(30 * time.Second)
 	defaultRouter = NewRouter(defaultExtHub)
 )
@@ -496,6 +496,75 @@ func setupHTTPHandler(s *server.MCPServer) http.Handler {
 	})
 }
 
+// isExtraHost reports whether host is "tailscale" or a specific non-loopback IP.
+// Such a host is served in addition to loopback, which the Chrome extension always needs.
+func isExtraHost(host string) bool {
+	if host == "tailscale" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && !ip.IsLoopback() && !ip.IsUnspecified()
+}
+
+// tailscaleNet is Tailscale's own IPv6 range. The 100.64.0.0/10 IPv4 range is shared with ISPs and
+// other VPNs, so it does not identify the interface.
+var tailscaleNet = net.IPNet{IP: net.ParseIP("fd7a:115c:a1e0::"), Mask: net.CIDRMask(48, 128)}
+
+// tailscaleIPv4 returns the IPv4 address among addrs (one interface) if it is a Tailscale interface.
+func tailscaleIPv4(addrs []net.Addr) string {
+	v4, isTailscale := "", false
+	for _, a := range addrs {
+		n, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		if n.IP.To4() != nil {
+			v4 = n.IP.String()
+		} else if tailscaleNet.Contains(n.IP) {
+			isTailscale = true
+		}
+	}
+	if !isTailscale {
+		return ""
+	}
+	return v4
+}
+
+func resolveHost(host string) (string, error) {
+	if host != "tailscale" {
+		return host, nil
+	}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return "", err
+	}
+	for _, i := range ifaces {
+		addrs, _ := i.Addrs()
+		if ip := tailscaleIPv4(addrs); ip != "" {
+			return ip, nil
+		}
+	}
+	return "", fmt.Errorf("no Tailscale interface found (is Tailscale connected?)")
+}
+
+// listenRetry blocks until host can be bound: at login the daemon usually starts before the VPN
+// interface has its address.
+func listenRetry(host, port string, wait time.Duration) net.Listener {
+	for logged := false; ; time.Sleep(wait) {
+		ip, err := resolveHost(host)
+		if err == nil {
+			var ln net.Listener
+			if ln, err = net.Listen("tcp", net.JoinHostPort(ip, port)); err == nil {
+				return ln
+			}
+		}
+		if !logged {
+			fmt.Fprintf(os.Stderr, "Cannot listen on %s:%s yet, retrying: %v\n", host, port, err)
+			logged = true
+		}
+	}
+}
+
 func main() {
 	defaultPort := "3025"
 	if p := os.Getenv("PORT"); p != "" {
@@ -506,7 +575,7 @@ func main() {
 	_ = flag.Bool("sse", false, "Run as HTTP daemon (default; kept for backward compatibility)")
 	stdioMode := flag.Bool("stdio", false, "Run as a stdio MCP server instead of the HTTP daemon (no browser extension support)")
 	port := flag.String("port", defaultPort, "Port to bind HTTP/SSE server (e.g. 3025)")
-	host := flag.String("host", defaultHost, "Specific host to bind (default empty: binds dual-stack loopback 127.0.0.1 and [::1])")
+	host := flag.String("host", defaultHost, "Host to bind (default: loopback only). \"tailscale\" or a specific IP is served in addition to loopback")
 	tokenFlag := flag.Bool("token", false, "Print auth token for Chrome extension and exit")
 	versionFlag := flag.Bool("version", false, "Print version and exit")
 	vFlag := flag.Bool("v", false, "Print version and exit")
@@ -583,7 +652,7 @@ func main() {
 		}
 
 		var listeners []net.Listener
-		if *host != "" {
+		if *host != "" && !isExtraHost(*host) {
 			ln, err := net.Listen("tcp", net.JoinHostPort(*host, *port))
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Failed to bind %s:%s: %v\n", *host, *port, err)
@@ -625,12 +694,20 @@ func main() {
 		stopChan := make(chan os.Signal, 1)
 		signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
 
+		serve := func(ln net.Listener) {
+			if err := httpServer.Serve(ln); err != nil && err != http.ErrServerClosed {
+				fmt.Fprintf(os.Stderr, "HTTP Server error on %s: %v\n", ln.Addr(), err)
+			}
+		}
 		for _, l := range listeners {
-			go func(ln net.Listener) {
-				if err := httpServer.Serve(ln); err != nil && err != http.ErrServerClosed {
-					fmt.Fprintf(os.Stderr, "HTTP Server error on %s: %v\n", ln.Addr(), err)
-				}
-			}(l)
+			go serve(l)
+		}
+		if isExtraHost(*host) {
+			go func() {
+				ln := listenRetry(*host, *port, 5*time.Second)
+				fmt.Printf("   Listening on http://%s/mcp (no auth: anyone who can reach this address controls your browser)\n", ln.Addr())
+				serve(ln)
+			}()
 		}
 
 		<-stopChan
